@@ -28,7 +28,7 @@
     logo: 'assets/vanderburg-logo.svg',
     logoWhite: 'assets/vanderburg-logo-white.svg',
     logoAlt: 'Van der Burg Coaching & Relatietherapie',
-    cta: { label: 'Gratis Kennismaking', href: 'contact.html' },
+    cta: { label: 'Gratis kennismaking', href: 'contact.html' },
     nav: [
       { href: 'index.html', label: 'Home' },
       { href: 'over-deborah.html', label: 'Over Deborah' },

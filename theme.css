@@ -1099,3 +1099,6 @@ a.pillar:hover{background:rgba(203,184,159,.08)}
   .nav{gap:1.1rem}
   .nav-links{gap:.8rem}
 }
+
+/* Knoppen in gewone letters (user 2026-12-01): rustiger dan hoofdletters, blijft 16px */
+.btn,.site-header .cta.btn-cta,.mobile-menu .btn{text-transform:none;letter-spacing:.02em}
