@@ -176,6 +176,7 @@
         h.style.background = 'rgba(4,44,47,' + (t * 0.97).toFixed(3) + ')';
         h.style.boxShadow = t > 0.02 ? ('0 2px 18px rgba(4,44,47,' + (t * 0.28).toFixed(3) + ')') : 'none';
         h.style.borderBottomColor = 'rgba(245,239,233,' + (t * 0.14).toFixed(3) + ')';
+        h.classList.toggle('scrolled', window.scrollY > 40);
       };
       window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
     }
