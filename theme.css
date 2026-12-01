@@ -454,8 +454,8 @@ a.pillar:hover{background:rgba(203,184,159,.08)}
 .nav .logo img{height:104px}
 .hero{padding-top:calc(118px + clamp(2rem,6vw,4rem))!important}
 /* Groot logo bovenaan (hangt onder de balk uit, user 2026-12-01); bij scrollen terug naar compact.
-   Onder 1300px past het menu (16px) niet naast het grote logo: dan het hamburgermenu. */
-@media(min-width:1025px) and (max-width:1299px){.nav-links,.nav .cta{display:none}.hamburger{display:flex}}
+   Onder 1400px past het menu (16px, met "Werkwijze & tarieven") niet naast het grote logo: dan het hamburgermenu. */
+@media(min-width:1025px) and (max-width:1399px){.nav-links,.nav .cta{display:none}.hamburger{display:flex}}
 @media(min-width:1141px){
   /* vaste breedte (= breedte groot logo), logo rechts uitgelijnd: bij krimpen blijven rechterrand logo en menu-items op hun plek */
   .nav .logo{align-self:flex-start;align-items:flex-start;justify-content:flex-end;width:252px;height:118px;padding-top:14px}
@@ -1095,7 +1095,7 @@ a.pillar:hover{background:rgba(203,184,159,.08)}
   .nav-links a{letter-spacing:.05em}
   .site-header .cta.btn-cta{padding:0 1.05rem;letter-spacing:.05em}
 }
-@media(min-width:1300px) and (max-width:1400px){
+@media(min-width:1400px) and (max-width:1500px){
   .nav{gap:1.1rem}
   .nav-links{gap:.8rem}
 }
@@ -1125,3 +1125,7 @@ a.pillar:hover{background:rgba(203,184,159,.08)}
 
 /* Aanbod-intro (user 2026-12-01): laatste zin dikgedrukt */
 .hp-head-txt strong{font-weight:600;color:var(--purple)}
+
+/* Aanbod-kop (user 2026-12-01): titel en tekst rechts aan de bovenkant uitgelijnd (Playfair-kop optisch gecorrigeerd) */
+.hp-offer .hp-head{align-items:start}
+.hp-offer .hp-head h2{margin-top:-.14em}
