@@ -457,6 +457,22 @@
           : h.replace(/<head[^>]*>/i, function (m) { return m + '\n' + b; });
       });
     } else html = html.replace(new RegExp('\\s*' + reBlock('TRACKING').source), '');
+    /* Deelafbeelding (social media / WhatsApp-preview): site.json "share" = {base, image, width, height, alt, pages:{"pagina.html":"assets/x.jpg"}}.
+       Een pagina met een eigen og:image (buiten dit blok) houdt die. */
+    var sh = cfg.share;
+    var ownOg = /<meta property="og:image"/.test(html.replace(reBlock('SHARE'), ''));
+    if (sh && sh.image && !ownOg) {
+      var img = (sh.pages && sh.pages[page]) || sh.image;
+      var abs = /^https?:/.test(img) ? img : (sh.base || '').replace(/\/?$/, '/') + img.replace(/^\//, '');
+      var tags = '<meta property="og:image" content="' + abs + '">\n' +
+        (sh.width ? '<meta property="og:image:width" content="' + sh.width + '">\n<meta property="og:image:height" content="' + sh.height + '">\n' : '') +
+        (sh.alt ? '<meta property="og:image:alt" content="' + esc(sh.alt).replace(/"/g, '&quot;') + '">\n' : '') +
+        '<meta name="twitter:card" content="summary_large_image">';
+      html = ensure(html, 'SHARE', tags, function (h, b) {
+        return /<!-- CMS:THEMECSS:START -->/.test(h) ? h.replace('<!-- CMS:THEMECSS:START -->', function (m) { return b + '\n' + m; })
+          : h.replace(/<\/head>/i, function (m) { return b + '\n' + m; });
+      });
+    } else html = html.replace(new RegExp('\\s*' + reBlock('SHARE').source), '');
     html = ensure(html, 'THEMECSS', '<style>\n' + cssText + '\n</style>', function (h, b) {
       return /<link[^>]+theme\.css[^>]*>/.test(h) ? h.replace(/<link[^>]+theme\.css[^>]*>/, b) : h.replace('</head>', b + '\n</head>');
     });
