@@ -153,7 +153,11 @@
           (social ? '<div class="social">' + social + '</div>' : '') +
         '</div>' + cols + contactHtml +
       '</div>' +
-      (f.bottom ? '<div class="footer-bottom">' + esc(f.bottom) + '</div>' : '') +
+      ((f.bottom || f.legal || cfg.tracking) ? '<div class="footer-bottom">' + esc(f.bottom || '') +
+        ((f.legal && f.legal.length) || cfg.tracking ? '<span class="footer-legal">' +
+          (f.legal || []).map(function (l) { return '<a href="' + l.href + '">' + esc(l.label) + '</a>'; }).join('') +
+          (cfg.tracking ? '<button type="button" class="footer-cc" data-cc-open>Cookie-instellingen</button>' : '') +
+        '</span>' : '') + '</div>' : '') +
     '</div></footer>';
   }
 
@@ -161,8 +165,125 @@
     var w = cfg.whatsapp;
     if (!w || !w.number) return '';
     var href = 'https://wa.me/' + w.number + (w.text ? '?text=' + encodeURIComponent(w.text) : '');
-    return '<a class="wa-float" href="' + href + '" target="_blank" rel="noopener" aria-label="WhatsApp - ' +
+    /* w.class: extra class, bijv. "qlwapp__button" zodat de bestaande GTM-trigger (WhatsApp-conversie) blijft werken */
+    return '<a class="wa-float' + (w['class'] ? ' ' + w['class'] : '') + '" href="' + href + '" target="_blank" rel="noopener" aria-label="WhatsApp - ' +
       esc(w.label || 'Contact') + '">' + WA_SVG + '<span>' + esc(w.label || 'WhatsApp') + '</span></a>';
+  }
+
+  /* ── Meting & toestemming (dec 2026: 1-op-1 overgenomen van de WordPress-site) ──
+     Config komt uit site.json "tracking". trackingBoot draait als eerste script in <head>:
+     - Consent Mode v2: standaard alles 'denied' in EER/CH/VK (zoals Site Kit), wait_for_update 500;
+       een eerder gemaakte keuze (localStorage vdb_consent, 365 dagen) wordt meteen toegepast.
+     - Alleen op de productie-domeinen (tracking.hosts) worden de Google tag en GTM geladen,
+       zodat test-kopieen (workers.dev, github.io) geen bezoeken of conversies meten.
+       Testen kan met ?vdb_track=1 (geldt voor die tab; ?vdb_track=0 zet het weer uit).
+     - Google Ads-conversies bij klik op mailto/tel (was een los script op WordPress) en
+       op de contactpagina de extra bel-conversie (was een GTM-trigger op WordPress-HTML).
+     LET OP: geen letterlijke tag-namen als "<main" in deze functies (bake-veiligheidscheck). */
+  function trackingBoot(T) {
+    var w = window, d = document, live = (T.hosts || []).indexOf(location.hostname) > -1;
+    try {
+      var q = location.search;
+      if (/[?&]vdb_track=1\b/.test(q)) sessionStorage.setItem('vdb_track', '1');
+      if (/[?&]vdb_track=0\b/.test(q)) sessionStorage.removeItem('vdb_track');
+      if (sessionStorage.getItem('vdb_track') === '1') live = true;
+    } catch (e) {}
+    w.dataLayer = w.dataLayer || [];
+    var gtag = w.gtag = w.gtag || function () { w.dataLayer.push(arguments); };
+    var G = 'granted', D = 'denied', KEY = 'vdb_consent', MAX = 365 * 864e5;
+    gtag('consent', 'default', { ad_personalization: D, ad_storage: D, ad_user_data: D, analytics_storage: D,
+      functionality_storage: D, security_storage: D, personalization_storage: D, region: T.region, wait_for_update: 500 });
+    var map = function (c) {
+      return { analytics_storage: c.s ? G : D, ad_storage: c.m ? G : D, ad_user_data: c.m ? G : D, ad_personalization: c.m ? G : D,
+        personalization_storage: c.p ? G : D, functionality_storage: G, security_storage: G };
+    };
+    var get = function () {
+      try { var c = JSON.parse(localStorage.getItem(KEY) || 'null'); return c && c.t && (Date.now() - c.t) < MAX ? c : null; }
+      catch (e) { return null; }
+    };
+    w.vdbConsent = {
+      get: get,
+      set: function (c) {
+        c = { v: 1, t: Date.now(), s: !!c.s, m: !!c.m, p: !!c.p };
+        try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {}
+        gtag('consent', 'update', map(c));
+        w.dataLayer.push({ event: 'vdb_consent_update', consent_statistics: c.s, consent_marketing: c.m, consent_preferences: c.p });
+        return c;
+      }
+    };
+    var cur = get(); if (cur) gtag('consent', 'update', map(cur));
+    w.__vdbTracking = live;
+    if (!live) return;
+    var load = function (src) { var s = d.createElement('script'); s.async = true; s.src = src; (d.head || d.documentElement).appendChild(s); };
+    if (T.googleTag) {
+      gtag('set', 'linker', { domains: [T.hosts[0]] }); gtag('js', new Date()); gtag('config', T.googleTag);
+      load('https://www.googletagmanager.com/gtag/js?id=' + T.googleTag);
+    }
+    if (T.gtm) { w.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' }); load('https://www.googletagmanager.com/gtm.js?id=' + T.gtm); }
+    if (T.ads && T.conv) d.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href^="mailto:"], a[href^="tel:"]') : null;
+      if (!a) return;
+      var send = function (l) { if (l) gtag('event', 'conversion', { send_to: T.ads + '/' + l }); };
+      if ((a.getAttribute('href') || '').toLowerCase().indexOf('mailto:') === 0) send(T.conv.email);
+      else {
+        send(T.conv.tel);
+        if (T.conv.telContact && /(^|\/)contact(\.html)?\/?$/.test(location.pathname) && a.closest('main')) send(T.conv.telContact);
+      }
+    }, true);
+  }
+  function trackingHeadHTML(cfg) {
+    return cfg.tracking ? '<script>(' + trackingBoot.toString() + ')(' + JSON.stringify(cfg.tracking) + ');<\/script>' : '';
+  }
+
+  /* Cookiebanner (zelfde keuzes en teksten als de Complianz-banner op WordPress). Werkt via window.vdbConsent. */
+  function consentUI() {
+    var C = window.vdbConsent;
+    if (!C || document.getElementById('ccBox')) return;
+    var cats = [
+      ['f', 'Functioneel', 'De technische opslag of toegang is strikt noodzakelijk voor het legitieme doel het gebruik mogelijk te maken van een specifieke dienst waarom de abonnee of gebruiker uitdrukkelijk heeft gevraagd, of met als enig doel de uitvoering van de transmissie van een communicatie over een elektronisch communicatienetwerk.', 1],
+      ['p', 'Voorkeuren', 'De technische opslag of toegang is noodzakelijk voor het legitieme doel voorkeuren op te slaan die niet door de abonnee of gebruiker zijn aangevraagd.'],
+      ['s', 'Statistieken', 'De technische opslag of toegang die uitsluitend voor statistische doeleinden wordt gebruikt.'],
+      ['m', 'Marketing', 'De technische opslag of toegang is nodig om gebruikersprofielen op te stellen voor het verzenden van reclame, of om de gebruiker op een site of over verschillende sites te volgen voor soortgelijke marketingdoeleinden.']
+    ];
+    var box = document.createElement('div');
+    box.id = 'ccBox'; box.className = 'cc';
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', 'ccT'); box.setAttribute('aria-describedby', 'ccM');
+    box.setAttribute('data-nosnippet', '');
+    box.innerHTML = '<p class="cc-t" id="ccT">Beheer toestemming</p>' +
+      '<p class="cc-m" id="ccM">Om de beste ervaringen te bieden, gebruiken wij technologieën zoals cookies om informatie over je apparaat op te slaan en/of te raadplegen. Door in te stemmen met deze technologieën kunnen wij gegevens zoals surfgedrag of unieke ID\'s op deze site verwerken. Als je geen toestemming geeft of je toestemming intrekt, kan dit een nadelige invloed hebben op bepaalde functies en mogelijkheden.</p>' +
+      '<div class="cc-cats" hidden>' + cats.map(function (c) {
+        return '<label class="cc-cat"><span class="cc-row"><span class="cc-name">' + c[1] + '</span>' +
+          (c[3] ? '<span class="cc-always">Altijd actief</span>' : '<input type="checkbox" data-k="' + c[0] + '">') +
+          '</span><span class="cc-desc">' + c[2] + '</span></label>';
+      }).join('') + '</div>' +
+      '<div class="cc-btns"><button type="button" class="cc-btn cc-acc" data-a="acc">Accepteren</button>' +
+      '<button type="button" class="cc-btn" data-a="rej">Weigeren</button>' +
+      '<button type="button" class="cc-btn" data-a="save" hidden>Voorkeuren opslaan</button>' +
+      '<button type="button" class="cc-more" data-a="pref">Bekijk voorkeuren</button></div>' +
+      '<p class="cc-links"><a href="cookiebeleid.html">Cookiebeleid</a><a href="privacy-beleid.html">Privacybeleid</a></p>';
+    document.body.appendChild(box);
+    var q = function (s) { return box.querySelector(s); };
+    var boxes = function () { return [].slice.call(box.querySelectorAll('input[data-k]')); };
+    var prefs = function (on) { q('.cc-cats').hidden = !on; q('[data-a=save]').hidden = !on; q('[data-a=pref]').hidden = on; };
+    var open = function (withPrefs) {
+      var c = C.get() || {};
+      boxes().forEach(function (i) { i.checked = !!c[i.getAttribute('data-k')]; });
+      prefs(!!withPrefs); box.classList.add('is-open');
+    };
+    var close = function () { box.classList.remove('is-open'); };
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-a]') : null; if (!b) return;
+      var a = b.getAttribute('data-a');
+      if (a === 'acc') { C.set({ s: 1, m: 1, p: 1 }); close(); }
+      else if (a === 'rej') { C.set({}); close(); }
+      else if (a === 'pref') prefs(true);
+      else if (a === 'save') { var c = {}; boxes().forEach(function (i) { c[i.getAttribute('data-k')] = i.checked; }); C.set(c); close(); }
+    });
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('[data-cc-open]') : null;
+      if (t) { e.preventDefault(); open(true); }
+    });
+    if (!C.get()) open(false);
   }
 
   /* ── Gedrag (scroll-blur, hamburger, count-up, contactformulier) ─────────── */
@@ -321,12 +442,21 @@
      de <main>-content blijft ongemoeid. ───────────────────────────────────── */
   function bakePage(html, page, cssText, cfg) {
     var email = (cfg.footer && cfg.footer.contact && cfg.footer.contact.email) || '';
-    var BEH = '<script>window.__contactEmail=' + JSON.stringify(email) + ';(' + wireBehaviour.toString() + ')();<\/script>';
+    var BEH = '<script>window.__contactEmail=' + JSON.stringify(email) + ';(' + wireBehaviour.toString() + ')();' +
+      (cfg.tracking ? '(' + consentUI.toString() + ')();' : '') + '<\/script>';
     var reBlock = function (k) { return new RegExp('<!-- CMS:' + k + ':START -->[\\s\\S]*?<!-- CMS:' + k + ':END -->'); };
     var ensure = function (h, key, inner, fbIns) {
       var b = '<!-- CMS:' + key + ':START -->\n' + inner + '\n<!-- CMS:' + key + ':END -->';
-      return reBlock(key).test(h) ? h.replace(reBlock(key), b) : fbIns(h, b);
+      return reBlock(key).test(h) ? h.replace(reBlock(key), function () { return b; }) : fbIns(h, b);
     };
+    /* Meting: de oude losse CMS:GA4-tag (zonder toestemming) vervalt; het TRACKING-blok staat direct na <meta charset> */
+    html = html.replace(/\s*<!-- CMS:GA4:START -->[\s\S]*?<!-- CMS:GA4:END -->/, '');
+    if (cfg.tracking) {
+      html = ensure(html, 'TRACKING', trackingHeadHTML(cfg), function (h, b) {
+        return /<meta charset[^>]*>/i.test(h) ? h.replace(/<meta charset[^>]*>/i, function (m) { return m + '\n' + b; })
+          : h.replace(/<head[^>]*>/i, function (m) { return m + '\n' + b; });
+      });
+    } else html = html.replace(new RegExp('\\s*' + reBlock('TRACKING').source), '');
     html = ensure(html, 'THEMECSS', '<style>\n' + cssText + '\n</style>', function (h, b) {
       return /<link[^>]+theme\.css[^>]*>/.test(h) ? h.replace(/<link[^>]+theme\.css[^>]*>/, b) : h.replace('</head>', b + '\n</head>');
     });
