@@ -1180,3 +1180,10 @@ a.pillar:hover{background:rgba(203,184,159,.08)}
   .hp-hero-wash{inset:0 0 auto 0;height:150px;z-index:1;background:linear-gradient(180deg,rgba(4,44,47,.6),rgba(4,44,47,0))}
   .hp-hero-inner{position:relative;z-index:2;flex:0 0 auto;margin:-36px auto 0;padding:0 0 95px}
 }
+
+/* Footer-logo groter (user 2026-12-15): strak bijgesneden versie (site.json footerLogo), op mobiel groot.
+   Contact-foto op de homepage loopt naadloos over in de footer (geen harde rand). */
+.site-footer .flogo{margin-bottom:1.4rem}
+.site-footer .flogo img{height:auto;width:230px;max-width:100%}
+@media(max-width:560px){.site-footer .flogo img{width:min(280px,72vw)}}
+.hp-contact-wash{background:linear-gradient(90deg,rgba(4,44,47,.87),rgba(4,44,47,.54) 60%,rgba(4,44,47,.57)),linear-gradient(0deg,#042C2F 0%,rgba(4,44,47,.85) 14%,transparent 50%)}

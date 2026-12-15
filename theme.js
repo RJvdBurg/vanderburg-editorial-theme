@@ -148,7 +148,7 @@
       '</div>';
     return '<footer class="site-footer"><div class="container"><div class="footer-grid">' +
         '<div>' +
-          '<div class="flogo"><img src="' + (cfg.logoWhite || DEF_LOGO_WHITE) + '" alt="' + esc(cfg.brand) + '"' + fb(DEF_LOGO_WHITE) + '></div>' +
+          '<div class="flogo"><img src="' + (cfg.footerLogo || cfg.logoWhite || DEF_LOGO_WHITE) + '" alt="' + esc(cfg.brand) + '"' + fb(DEF_LOGO_WHITE) + '></div>' +
           (f.tagline ? '<p>' + esc(f.tagline) + '</p>' : '') +
           (social ? '<div class="social">' + social + '</div>' : '') +
         '</div>' + cols + contactHtml +
