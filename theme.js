@@ -93,6 +93,9 @@
   /* ── Pure HTML-builders (cfg → string) - gedeeld door runtime én baker ──── */
   function headerOuterHTML(cfg, current) {
     current = current || currentPage();
+    /* Landingspagina (site.json "landing"): rustig ankermenu + één knop, zonder het gewone menu */
+    var lp = cfg.landing && cfg.landing[current];
+    if (lp) cfg = Object.assign({}, cfg, { nav: lp.nav || [], cta: lp.cta || cfg.cta });
     var active = activeHrefFor(cfg, current);
     var links = cfg.nav.map(function (it) {
       var cls = it.href === active ? ' class="active"' : '';
@@ -113,7 +116,7 @@
       return row;
     }).join('');
     var cta = cfg.cta || {};
-    return '<header class="site-header" id="siteHeader">' +
+    return '<header class="site-header' + (lp ? ' lp-header' : '') + '" id="siteHeader">' +
       '<nav class="nav">' +
         '<a href="index.html" class="logo" aria-label="' + esc(cfg.brand) + ' home">' +
           '<img src="' + (cfg.logoMark || cfg.logoWhite || DEF_LOGO_WHITE) + '" alt="' + esc(cfg.logoAlt || cfg.brand) + '"' + fb(DEF_LOGO_WHITE) + '></a>' +
@@ -343,6 +346,10 @@
         var open = menu.classList.toggle('open');
         burger.setAttribute('aria-expanded', open);
       });
+      menu.addEventListener('click', function (e) {
+        var a = e.target.closest ? e.target.closest('a[href^="#"]') : null;
+        if (a) { menu.classList.remove('open'); burger.setAttribute('aria-expanded', false); }
+      });
     }
 
     /* Ervaringen-carousel: wisselt automatisch (data-interval, standaard 7 s); pauzeert bij muis/focus en verborgen tab */
@@ -405,10 +412,11 @@
         e.preventDefault();
         var val = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
         var naam = val('cf-naam'), email = val('cf-email'), tel = val('cf-tel'), bericht = val('cf-bericht');
-        if (!naam || !email || !bericht) { alert('Vul je naam, e-mail en bericht in.'); return; }
+        var loose = cform.hasAttribute('data-loose');
+        if (!naam || !email || (!loose && !bericht)) { alert(loose ? 'Vul je naam en je e-mailadres of telefoonnummer in.' : 'Vul je naam, e-mail en bericht in.'); return; }
         var to = (window.__contactEmail) || 'deborah@vanderburgcoaching.com';
-        var subject = 'Contactaanvraag via website - ' + naam;
-        var body = 'Naam: ' + naam + '\nE-mail: ' + email + '\nTelefoon: ' + (tel || '-') + '\n\nBericht:\n' + bericht;
+        var subject = (cform.getAttribute('data-subject') || 'Contactaanvraag via website') + ' - ' + naam;
+        var body = 'Naam: ' + naam + '\n' + (loose ? 'E-mail of telefoon: ' + email : 'E-mail: ' + email + '\nTelefoon: ' + (tel || '-')) + '\n\nBericht:\n' + (bericht || '-');
         window.location.href = 'mailto:' + to + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
       });
     }
